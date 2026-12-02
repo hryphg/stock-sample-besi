@@ -39,7 +39,7 @@
 .selected-sample{background:#f2f7fc;border:1px solid #dfe9f2;border-radius:11px;padding:13px 14px;margin:0 0 14px;color:#26384b;font-weight:600}
 </style></head><body>
 <header><div><b>STOCK SAMPLE BESI</b><small>KIN BAJA · Pencatatan sample besi</small></div><div class="topactions"><span id="userLabel" style="font-size:11px"></span><button id="logoutBtn" class="hidden">Keluar</button></div></header>
-<main><section id="loginView" class="panel login"><h2>Login Stock Sample</h2><div class="notice">Gunakan akun yang dibuat untuk tim kantor atau gudang.</div><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="nama@email.com"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"><div class="actions"><button class="primary" id="loginBtn">Login</button></div><div id="loginMsg" class="status"></div></section>
+<main><section id="loginView" class="panel login"><h2>Login Stock Sample</h2><div class="notice">Gunakan akun yang dibuat untuk tim kantor atau gudang.</div><label>Username</label><input id="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan username"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"><div class="actions"><button class="primary" id="loginBtn">Login</button></div><div id="loginMsg" class="status"></div></section>
 <section id="appView" class="hidden"><div class="summary"><div class="stat"><span>Jenis sample</span><strong id="totalJenis">0</strong></div><div class="stat"><span>Total stok</span><strong id="totalStok">0</strong></div></div>
 <div class="tabs"><button class="tab active" data-page="stok">Daftar Sample</button><button class="tab" data-page="riwayat">Riwayat</button></div>
 <section id="stok" class="panel"><h2>Daftar Sample Besi</h2><div class="search-wrap"><input id="cari" placeholder="Cari nama atau ukuran..." oninput="renderItems();updateSearchClear()"><button type="button" id="clearSearchBtn" class="clear-search hidden" aria-label="Hapus pencarian" onclick="clearSearch()">×</button></div><div class="actions"><button class="primary" onclick="openItem()">+ Tambah Sample</button><button onclick="loadAll()">Muat ulang</button></div><div id="daftar" class="list" style="margin-top:12px"></div></section>
@@ -66,7 +66,27 @@ function showPage(p){document.querySelectorAll('#appView section[id]').forEach(s
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
 function ready(){return SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20&&!SUPABASE_URL.includes('ISI_')&&!SUPABASE_ANON_KEY.includes('ISI_')}
 async function start(){if(!ready()){msg('loginMsg','Belum terhubung ke Supabase. Ikuti PETUNJUK-SETUP.txt.');$('loginBtn').disabled=true;return}sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);const {data:{session}}=await sb.auth.getSession();if(session)enterApp(session.user);sb.auth.onAuthStateChange((_e,s)=>{if(s)enterApp(s.user);else exitApp()})}
-$('loginBtn').onclick=async()=>{msg('loginMsg','Memeriksa akun...');let {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});msg('loginMsg',error?error.message:'Login berhasil.',!error)};
+$('loginBtn').onclick=async()=>{
+  const username=$('username').value.trim().toLowerCase();
+  const password=$('password').value;
+  if(!username||!password){msg('loginMsg','Isi username dan password terlebih dahulu.');return}
+  $('loginBtn').disabled=true;
+  msg('loginMsg','Memeriksa username dan password...');
+  try{
+    const {data,error}=await sb.functions.invoke('login-username',{body:{username,password}});
+    if(error)throw error;
+    if(data?.error)throw new Error(data.error);
+    const session=data?.session;
+    if(!session?.access_token||!session?.refresh_token)throw new Error('Server tidak mengembalikan session login yang valid.');
+    const {error:sessionError}=await sb.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});
+    if(sessionError)throw sessionError;
+    $('password').value='';
+    msg('loginMsg','Login berhasil.',true);
+  }catch(error){
+    console.error('Login username gagal:',error);
+    msg('loginMsg',error?.message||'Login gagal. Periksa username dan password.');
+  }finally{$('loginBtn').disabled=false}
+};
 $('logoutBtn').onclick=async()=>sb.auth.signOut();
 function enterApp(u){currentUser=u;$('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('logoutBtn').classList.remove('hidden');$('userLabel').textContent=u.email||'';loadAll();subscribe()}
 function exitApp(){currentUser=null;items=[];moves=[];$('appView').classList.add('hidden');$('loginView').classList.remove('hidden');$('logoutBtn').classList.add('hidden');$('userLabel').textContent='';if(channel)sb.removeChannel(channel)}
