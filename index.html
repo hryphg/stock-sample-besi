@@ -92,25 +92,10 @@ $('loginBtn').onclick=async()=>{
 $('logoutBtn').onclick=async()=>sb.auth.signOut();
 function enterApp(u){currentUser=u;$('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('logoutBtn').classList.remove('hidden');$('userLabel').textContent=currentUsername||'';loadAll();subscribe();checkAdminAccess()}
 async function manageUsersRequest(payload){
-const {data:{session},error:sessionError}=await sb.auth.getSession();
-
-if(sessionError) throw sessionError;
-
-if(!session?.access_token){
-throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');
-}
-
-const {data,error}=await sb.functions.invoke('manage-users',{
-body:payload,
-headers:{
-Authorization:Bearer ${session.access_token}
-}
-});
-
-if(error) throw new Error(error.message||'Gagal menghubungi server.');
-if(data?.error) throw new Error(data.error);
-
-return data;
+  const {data,error}=await sb.functions.invoke('manage-users',{body:payload});
+  if(error)throw new Error(error.message||'Gagal menghubungi server.');
+  if(data?.error)throw new Error(data.error);
+  return data
 }
 async function checkAdminAccess(){isAdmin=false;$('userTab').classList.add('hidden');try{const data=await manageUsersRequest({action:'list'});isAdmin=true;$('userTab').classList.remove('hidden');renderManagedUsers(data.users||[])}catch(e){console.info('Akun bukan administrator atau manajemen user belum tersedia:',e.message)}}
 async function loadManagedUsers(){if(!isAdmin)return;try{const data=await manageUsersRequest({action:'list'});renderManagedUsers(data.users||[]);msg('userMsg','Daftar pengguna diperbarui.',true)}catch(e){msg('userMsg','Gagal memuat pengguna: '+e.message)}}
