@@ -92,7 +92,7 @@ $('loginBtn').onclick=async()=>{
 $('logoutBtn').onclick=async()=>sb.auth.signOut();
 function enterApp(u){currentUser=u;$('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('logoutBtn').classList.remove('hidden');$('userLabel').textContent=currentUsername||'';loadAll();subscribe();checkAdminAccess()}
 async function manageUsersRequest(payload){
-  const {data,error}=await sb.functions.invoke('manage-users',{body:payload});
+  const {data,error}=await sb.functions.invoke('manage-users-',{body:payload});
   if(error)throw new Error(error.message||'Gagal menghubungi server.');
   if(data?.error)throw new Error(data.error);
   return data
